@@ -2,8 +2,6 @@ local M = {}
 
 function M.setup(opts)
   opts = opts or {}
-
-  -- 1. Load visual block renderer (tree, ASCII Mermaid, multi-line math)
   require("termnote.visuals")
 
   local lists = require("termnote.lists")
@@ -34,38 +32,33 @@ function M.setup(opts)
         })
       end
 
-      -- Unified Insert-mode <CR> dispatcher: Table row -> List continuation -> Normal <CR>
+      -- Non-expr mappings prevent autopairs/cmp from swallowing <CR> or triggering E565
       vim.keymap.set("i", "<CR>", function()
-        if tables_on and tables.handle_cr() then
-          return ""
-        end
+        if tables_on and tables.handle_cr() then return end
         if lists_on then
-          return lists.handle_cr()
+          lists.handle_cr()
+          return
         end
-        return vim.api.nvim_replace_termcodes("<CR>", true, false, true)
-      end, { buffer = b, expr = true, silent = true })
+        vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<CR>", true, false, true), "n", false)
+      end, { buffer = b, silent = true })
 
-      -- Unified Insert-mode <Tab> dispatcher: Table next cell -> List indent cycle -> Normal <Tab>
       vim.keymap.set("i", "<Tab>", function()
-        if tables_on and tables.handle_tab(1) then
-          return ""
-        end
+        if tables_on and tables.handle_tab(1) then return end
         if lists_on then
-          return lists.handle_tab(1)
+          lists.handle_tab(1)
+          return
         end
-        return vim.api.nvim_replace_termcodes("<Tab>", true, false, true)
-      end, { buffer = b, expr = true, silent = true })
+        vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Tab>", true, false, true), "n", false)
+      end, { buffer = b, silent = true })
 
-      -- Unified Insert-mode <S-Tab> dispatcher: Table prev cell -> List outdent cycle -> Normal <S-Tab>
       vim.keymap.set("i", "<S-Tab>", function()
-        if tables_on and tables.handle_tab(-1) then
-          return ""
-        end
+        if tables_on and tables.handle_tab(-1) then return end
         if lists_on then
-          return lists.handle_tab(-1)
+          lists.handle_tab(-1)
+          return
         end
-        return vim.api.nvim_replace_termcodes("<S-Tab>", true, false, true)
-      end, { buffer = b, expr = true, silent = true })
+        vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<S-Tab>", true, false, true), "n", false)
+      end, { buffer = b, silent = true })
     end,
   })
 end

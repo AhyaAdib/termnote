@@ -1,6 +1,6 @@
 # termnote.nvim
 
-A lightweight, zero-bloat, terminal-native Markdown enhancement plugin for Neovim. Built for fast engineering, DSP/VLSI, and study notes directly inside your terminal—no heavy external apps or required LSP servers.
+A lightweight, zero-bloat, terminal-native Markdown enhancement plugin for Neovim. Built for fast engineering and study notes directly inside your terminal no heavy external apps.
 
 ---
 
@@ -101,7 +101,7 @@ Contributions, bug reports, and ideas are very welcome! Please keep things simpl
 
 1. **Fork & Clone the repository:**
    ```bash
-   git clone https://github.com<your-username>/termnote.git
+   git clone https://github.com/AhyaAdib/termnote.git
    cd termnote
    ```
 

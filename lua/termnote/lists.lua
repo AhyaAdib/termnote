@@ -32,27 +32,22 @@ end
 
 local function parse_line(line)
   local indent, rest = line:match("^([ \t]*)(.*)$")
-  -- Checkbox: - [ ] or - [x]
-  local cb_bullet, cb_state, cb_text = rest:match("^([%-%*%+])%s+%[([ xX])%]%s*(.*)$")
+  local cb_bullet, _, cb_text = rest:match("^([%-%*%+])%s+%[([ xX])%]%s*(.*)$")
   if cb_bullet then
     return { indent = indent, kind = "checkbox", marker = cb_bullet .. " [ ]", text = cb_text }
   end
-  -- Pointers: -> or =>
-  local ptr, ptr_text = rest:match("^([%-=]+>)%s+(.*)$")
+  local ptr, ptr_text = rest:match("^([%-=]+>)%s*(.*)$")
   if ptr then
     return { indent = indent, kind = "pointer", marker = ptr, text = ptr_text }
   end
-  -- Bullets: -, *, +
-  local bul, bul_text = rest:match("^([%-%*%+])%s+(.*)$")
+  local bul, bul_text = rest:match("^([%-%*%+])%s*(.*)$")
   if bul then
     return { indent = indent, kind = "bullet", marker = bul, text = bul_text }
   end
-  -- Numbered: 23. or 23)
   local num, delim, num_text = rest:match("^(%d+)([%.%)])%s*(.*)$")
   if num then
     return { indent = indent, kind = "number", val = tonumber(num), delim = delim, text = num_text }
   end
-  -- Roman numerals (i., ii., iii., iv., v.)
   local rom, r_delim, r_text = rest:match("^([ivxlcdmIVXLCDM]+)([%.%)])%s+(.*)$")
   if rom and (#rom > 1 or rom:lower() == "i" or rom:lower() == "v" or rom:lower() == "x") then
     local rval = roman_to_int(rom)
@@ -60,8 +55,7 @@ local function parse_line(line)
       return { indent = indent, kind = "roman", val = rval, upper = rom:match("%u") ~= nil, delim = r_delim, text = r_text }
     end
   end
-  -- Single letter: a., b., A)
-  local alpha, a_delim, a_text = rest:match("^([a-zA-Z])([%.%)])%s+(.*)$")
+  local alpha, a_delim, a_text = rest:match("^([a-zA-Z])([%.%)])%s*(.*)$")
   if alpha then
     return { indent = indent, kind = "alpha", val = alpha, delim = a_delim, text = a_text }
   end
@@ -69,17 +63,24 @@ local function parse_line(line)
 end
 
 function M.handle_cr()
-  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local pos = vim.api.nvim_win_get_cursor(0)
+  local row, col = pos[1], pos[2]
   local line = vim.api.nvim_get_current_line()
   local item = parse_line(line)
+
   if not item then
-    return vim.api.nvim_replace_termcodes("<CR>", true, false, true)
+    local keys = vim.api.nvim_replace_termcodes("<CR>", true, false, true)
+    vim.api.nvim_feedkeys(keys, "n", false)
+    return
   end
 
-  -- Exit list if the current item has empty text
-  if vim.trim(item.text) == "" then
+  -- Only exit list if the previous line was ALREADY an empty list marker (double-Enter)
+  local prev_line = row > 1 and vim.api.nvim_buf_get_lines(0, row - 2, row - 1, false)[1] or ""
+  local prev_item = parse_line(prev_line)
+  if vim.trim(item.text) == "" and prev_item and vim.trim(prev_item.text) == "" then
     vim.api.nvim_set_current_line("")
-    return ""
+    vim.api.nvim_win_set_cursor(0, { row, 0 })
+    return
   end
 
   local next_prefix = ""
@@ -95,18 +96,26 @@ function M.handle_cr()
     next_prefix = string.format("%s%s ", item.indent, item.marker)
   end
 
-  vim.api.nvim_buf_set_lines(0, row, row, false, { next_prefix })
+  -- Split text at cursor position cleanly
+  local before_cursor = line:sub(1, col)
+  local after_cursor = vim.trim(line:sub(col + 1))
+  local next_line = next_prefix .. after_cursor
+
+  vim.api.nvim_buf_set_lines(0, row - 1, row, false, { before_cursor, next_line })
   vim.api.nvim_win_set_cursor(0, { row + 1, #next_prefix })
-  return ""
 end
 
 function M.handle_tab(direction)
-  local row = vim.api.nvim_win_get_cursor(0)[1]
+  local pos = vim.api.nvim_win_get_cursor(0)
+  local row = pos[1]
   local line = vim.api.nvim_get_current_line()
   local item = parse_line(line)
+
   if not item then
     local key = direction > 0 and "<Tab>" or "<S-Tab>"
-    return vim.api.nvim_replace_termcodes(key, true, false, true)
+    local keys = vim.api.nvim_replace_termcodes(key, true, false, true)
+    vim.api.nvim_feedkeys(keys, "n", false)
+    return
   end
 
   local sw = vim.bo.shiftwidth > 0 and vim.bo.shiftwidth or 2
@@ -131,7 +140,6 @@ function M.handle_tab(direction)
   local updated = string.format("%s%s %s", new_indent, new_marker, item.text)
   vim.api.nvim_set_current_line(updated)
   vim.api.nvim_win_set_cursor(0, { row, #updated })
-  return ""
 end
 
 function M.toggle_checkbox()
@@ -141,14 +149,6 @@ function M.toggle_checkbox()
     updated = line:gsub("^(%s*[%-%*%+]%s+%[)[xX](%])", "%1 %2", 1)
   end
   vim.api.nvim_set_current_line(updated)
-end
-
-function M.setup(bufnr)
-  local opts = { buffer = bufnr, expr = true, silent = true }
-  vim.keymap.set("i", "<CR>", M.handle_cr, opts)
-  vim.keymap.set("i", "<Tab>", function() return M.handle_tab(1) end, opts)
-  vim.keymap.set("i", "<S-Tab>", function() return M.handle_tab(-1) end, opts)
-  vim.keymap.set("n", "<leader>x", M.toggle_checkbox, { buffer = bufnr, silent = true, desc = "Toggle Markdown checkbox" })
 end
 
 return M
