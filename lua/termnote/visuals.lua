@@ -143,7 +143,7 @@ local function clean_math_inline(s)
   s = s:gsub("\\alpha", "α"):gsub("\\beta", "β"):gsub("\\gamma", "γ"):gsub("\\delta", "δ"):gsub("\\Delta", "Δ")
   s = s:gsub("\\theta", "θ"):gsub("\\lambda", "λ"):gsub("\\mu", "μ"):gsub("\\sigma", "σ"):gsub("\\tau", "τ")
   s = s:gsub("\\pi", "π"):gsub("\\omega", "ω"):gsub("\\Omega", "Ω"):gsub("\\phi", "φ"):gsub("\\infty", "∞")
-  s = s:gsub("\\cdot", "·"):gsub("\\times", "×"):gsub("\\pm", "±"):gsub("\\nabla", "∇"):gsub("\\partial", "∂")
+  s = s:gsub("\\qquad", "    "):gsub("\\quad", "  "):gsub("\\cdot", "·"):gsub("\\times", "×"):gsub("\\pm", "±"):gsub("\\nabla", "∇"):gsub("\\partial", "∂")
   s = s:gsub("\\forall", "∀"):gsub("\\in", "∈"):gsub("\\to", "→"):gsub("\\Rightarrow", "⇒")
   s = s:gsub("\\left%(", "("):gsub("\\right%)", ")"):gsub("\\left%[", "["):gsub("\\right%]", "]")
   s = s:gsub("\\left|", "|"):gsub("\\right|", "|")
@@ -203,8 +203,17 @@ local function format_single_equation(tex)
     return string.rep(" ", left) .. str .. string.rep(" ", width - sw - left)
   end
 
-  -- Solid continuous bar for multi-term fractions; compact inline slash for 1-char terms
+  -- Convert any additional \frac inside post_c recursively
+  if post_c:find("\\frac{", 1, true) then
+    local sub_eq = format_single_equation(tex:sub(end_pos))
+    if #sub_eq == 1 then
+      post_c = " " .. sub_eq[1]
+    end
+  end
   if vim.fn.strdisplaywidth(num_c) <= 3 and vim.fn.strdisplaywidth(den_c) <= 3 then
+    if post_c:find("\\frac{", 1, true) then
+      return format_single_equation(tex:sub(1, s_idx - 1) .. num_c .. " ⁄ " .. den_c .. tex:sub(end_pos))
+    end
     return { pre_c .. num_c .. " ⁄ " .. den_c .. post_c }
   end
   local bar = string.rep("─", w)
